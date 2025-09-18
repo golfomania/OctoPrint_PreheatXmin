@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.egg
+*.pyo
+.pytest_cache/
+
+# Build
+build/
+dist/
+
+# Node/Front-end (if any tooling later)
+node_modules/
+
+# Editor/OS
+.DS_Store
+.idea/
+.vscode/
+
+
+

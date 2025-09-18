@@ -1,0 +1,61 @@
+<form class="form-horizontal">
+  <div class="control-group">
+    <label class="control-label">Standards: Bett-Temp (°C)</label>
+    <div class="controls">
+      <input type="number" data-bind="value: settings.plugins.preheatxmin.default_temp" />
+    </div>
+  </div>
+
+  <div class="control-group">
+    <label class="control-label">Standards: Vorheizzeit (min)</label>
+    <div class="controls">
+      <input type="number" data-bind="value: settings.plugins.preheatxmin.default_minutes" />
+    </div>
+  </div>
+
+  <div class="control-group">
+    <label class="control-label">Letzte Werte merken</label>
+    <div class="controls">
+      <input type="checkbox" data-bind="checked: settings.plugins.preheatxmin.remember_last_values" />
+    </div>
+  </div>
+
+  <div class="control-group">
+    <label class="control-label">Bereiche Temp (min/max)</label>
+    <div class="controls">
+      <input type="number" class="input-mini" data-bind="value: settings.plugins.preheatxmin.temp_min" />
+      <input type="number" class="input-mini" data-bind="value: settings.plugins.preheatxmin.temp_max" />
+    </div>
+  </div>
+
+  <div class="control-group">
+    <label class="control-label">Bereiche Zeit (min/max)</label>
+    <div class="controls">
+      <input type="number" class="input-mini" data-bind="value: settings.plugins.preheatxmin.time_min" />
+      <input type="number" class="input-mini" data-bind="value: settings.plugins.preheatxmin.time_max" />
+    </div>
+  </div>
+
+  <div class="control-group">
+    <label class="control-label">Sprache</label>
+    <div class="controls">
+      <select data-bind="value: settings.plugins.preheatxmin.language">
+        <option value="de">Deutsch</option>
+        <option value="en">English</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="control-group">
+    <label class="control-label">Start-Verhalten</label>
+    <div class="controls">
+      <select data-bind="value: settings.plugins.preheatxmin.start_behavior">
+        <option value="start_gcode">Job starten, Start-GCode regelt Temp</option>
+        <option value="preset_bed_temp">Vor Start auf Schicht-Temp setzen</option>
+      </select>
+    </div>
+  </div>
+</form>
+
+
+

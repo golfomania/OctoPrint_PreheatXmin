@@ -1,0 +1,32 @@
+<div class="preheatxmin">
+  <div class="control-row">
+    <div class="group">
+      <label data-bind="text: t('bed')"></label>
+      <div class="btn-group">
+        <button class="btn btn-mini" data-bind="click: decrementTemp, enable: canEdit">-</button>
+        <input type="number" class="input-mini" data-bind="value: temp, enable: canEdit" />
+        <button class="btn btn-mini" data-bind="click: incrementTemp, enable: canEdit">+</button>
+      </div>
+      <span>°C</span>
+    </div>
+
+    <div class="group">
+      <label data-bind="text: t('time')"></label>
+      <div class="btn-group">
+        <button class="btn btn-mini" data-bind="click: decrementMinutes, enable: canEdit">-</button>
+        <input type="number" class="input-mini" data-bind="value: minutes, enable: canEdit" />
+        <button class="btn btn-mini" data-bind="click: incrementMinutes, enable: canEdit">+</button>
+      </div>
+      <span data-bind="text: t('minutesUnit')"></span>
+    </div>
+  </div>
+
+  <div class="action-row">
+    <button class="btn btn-primary" data-bind="click: togglePreheat, enable: canToggle, text: isPreheating() ? t('cancel') : t('start')"></button>
+  </div>
+
+  <div class="status-row" data-bind="visible: isPreheating">
+    <span data-bind="text: countdownText"></span>
+  </div>
+</div>
+

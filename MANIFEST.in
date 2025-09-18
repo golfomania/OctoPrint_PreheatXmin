@@ -1,0 +1,7 @@
+recursive-include octoprint_preheatxmin/templates *
+recursive-include octoprint_preheatxmin/static *
+recursive-include octoprint_preheatxmin/translations *
+include README.md LICENSE
+
+
+
