@@ -26,10 +26,13 @@ class PreheatXminPlugin(
     # --- OctoPrint hooks ---
     def on_after_startup(self) -> None:
         # Log identifier to help frontend message routing debugging
+        plugin_id = getattr(self, "_identifier", None) or "unknown"
+        self._logger.info("PreheatXmin plugin started (id=%s)", plugin_id)
+        # Push initial state so UI binds get ranges/defaults immediately
         try:
-            self._logger.info("PreheatXmin plugin started (id=%s)", getattr(self, "_identifier", "unknown"))
+            self._broadcast_state()
         except Exception:  # noqa: BLE001
-            self._logger.info("PreheatXmin plugin started")
+            pass
 
     # Settings
     def get_settings_defaults(self) -> Dict[str, Any]:
@@ -54,7 +57,8 @@ class PreheatXminPlugin(
                 name="Vorheizen",
                 icon="fire",
                 template="preheatxmin_sidebar.jinja2",
-                custom_bindings=False,
+                # Use our JS-provided selector bindings
+                custom_bindings=True,
             ),
             dict(
                 type="settings",
@@ -96,9 +100,11 @@ class PreheatXminPlugin(
         return True
 
     def on_api_get(self, request):
+        self._logger.debug("Simple API GET state requested")
         return jsonify(self._current_state_payload())
 
     def on_api_command(self, command: str, data: Dict[str, Any]):
+        self._logger.info("Simple API command received: %s, data=%r", command, data)
         if command == "start_preheat":
             try:
                 target_temp = float(data.get("temp"))
@@ -159,12 +165,17 @@ class PreheatXminPlugin(
             try:
                 storage = payload.get("storage") or payload.get("origin") or "local"
                 path = payload.get("path") or payload.get("file") or payload.get("name")
+                self._logger.info("File event %s: storage=%s, path=%s", event, storage, path)
                 if path:
                     file_path = self._file_manager.path_on_disk(storage, path)
+                    self._logger.info("Checking file for bed temp: %s", file_path)
                     detected = self._detect_first_bed_temp(file_path)
                     if detected is not None:
                         self._detected_bed_temp = detected
+                        self._logger.info("Detected bed temp %s°C from G-code", detected)
                         self._broadcast_state()
+                    else:
+                        self._logger.info("No bed temp found in G-code file")
             except Exception as exc:  # noqa: BLE001
                 self._logger.warning("Failed to detect bed temp from G-code: %s", exc)
 
@@ -177,6 +188,9 @@ class PreheatXminPlugin(
 
             self._remaining_seconds = int(minutes * 60)
             self._phase = "warming_up"
+            self._logger.info(
+                "Starting PreheatWorker: target=%s°C, minutes=%s", int(target_temp), int(minutes)
+            )
             self._worker = PreheatWorker(
                 plugin=self,
                 target_temp=target_temp,
@@ -185,25 +199,33 @@ class PreheatXminPlugin(
                 first_layer_temp=self._detected_bed_temp,
             )
             self._worker.start()
-            self._broadcast_state()
+            # Log thread status for debugging
+            self._logger.info("PreheatWorker thread started, alive=%s", self._worker.is_alive())
+        
+        # Broadcast state immediately after starting worker (outside lock to avoid deadlock)
+        self._broadcast_state()
 
     def _cancel_worker(self, reset_only: bool = False) -> None:
         with self._state_lock:
+            self._logger.info("Cancel requested (reset_only=%s)", reset_only)
             if self._worker:
                 self._worker.cancel()
                 self._worker = None
-            if reset_only:
-                # keep temps as-is; used on print start/end
-                pass
-            else:
-                # Explicit cancel should set bed to 0
-                try:
-                    self._printer.commands(["M140 S0"])
-                except Exception:  # noqa: BLE001
-                    pass
             self._phase = "idle"
             self._remaining_seconds = 0
-            self._broadcast_state()
+            
+        # Send commands outside of lock
+        if not reset_only:
+            # Explicit cancel should set bed to 0
+            try:
+                if self._printer.is_operational():
+                    self._printer.commands(["M140 S0"])
+            except Exception as e:  # noqa: BLE001
+                self._logger.debug("Failed to set bed temp to 0: %s", e)
+        
+        # Broadcast state change immediately
+        self._logger.info("Broadcasting idle state after cancel")
+        self._broadcast_state()
 
     # Utilities
     def _detect_first_bed_temp(self, file_path: str) -> Optional[float]:
@@ -256,8 +278,11 @@ class PreheatXminPlugin(
 
     def _broadcast_state(self) -> None:
         try:
-            plugin_id = getattr(self, "_identifier", None) or "preheatxmin"
-            self._plugin_manager.send_plugin_message(plugin_id, self._current_state_payload())
+            # Always use a consistent channel to match frontend listener
+            plugin_id = "preheatxmin"
+            payload = self._current_state_payload()
+            self._logger.debug("Broadcasting state via plugin_id=%s: %r", plugin_id, payload)
+            self._plugin_manager.send_plugin_message(plugin_id, payload)
         except Exception as exc:  # noqa: BLE001
             self._logger.debug("broadcast failed: %s", exc)
 
@@ -274,6 +299,7 @@ class PreheatXminPlugin(
             self._worker = None
             self._phase = "idle"
             self._remaining_seconds = 0
+        self._logger.info("PreheatWorker finished (started_job=%s)", started_job)
         self._broadcast_state()
 
 

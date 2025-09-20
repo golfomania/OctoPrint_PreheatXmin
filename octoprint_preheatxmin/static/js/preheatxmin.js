@@ -90,7 +90,14 @@ function PreheatXminViewModel(parameters) {
 
   self.togglePreheat = function () {
     if (self.isPreheating()) {
-      OctoPrint.simpleApiCommand("preheatxmin", "cancel_preheat");
+      OctoPrint.simpleApiCommand("preheatxmin", "cancel_preheat").done(
+        function () {
+          // Also fetch state immediately to reflect cancellation without waiting on WS
+          OctoPrint.simpleApiGet("preheatxmin").done(function (data) {
+            self.onDataUpdaterPluginMessage("preheatxmin", data || {});
+          });
+        }
+      );
       return;
     }
 
@@ -100,7 +107,10 @@ function PreheatXminViewModel(parameters) {
     };
     OctoPrint.simpleApiCommand("preheatxmin", "start_preheat", payload)
       .done(function () {
-        /* success - backend will push state */
+        // Also fetch state immediately to reflect phase without waiting on WS
+        OctoPrint.simpleApiGet("preheatxmin").done(function (data) {
+          self.onDataUpdaterPluginMessage("preheatxmin", data || {});
+        });
       })
       .fail(function (xhr) {
         try {
@@ -119,12 +129,39 @@ function PreheatXminViewModel(parameters) {
   self.onDataUpdaterPluginMessage = function (plugin, data) {
     if (plugin !== "preheatxmin") return;
     if (!data) return;
+    try {
+      console.debug("[preheatxmin] message", data);
+    } catch (e) {}
+
+    // Update state
     self.isPreheating(!!data.isPreheating);
     self.phase(data.phase || "idle");
     self.remainingSeconds(data.remainingSeconds || 0);
-    self.detectedBedTemp(data.detectedBedTemp || null);
     self.language((data.language || "de").toLowerCase());
     self._ranges = data.ranges || self._ranges;
+
+    // Check if bed temp was detected from a new file
+    const newDetectedTemp = data.detectedBedTemp || null;
+    const oldDetectedTemp = self.detectedBedTemp();
+    self.detectedBedTemp(newDetectedTemp);
+
+    // Auto-update temperature if:
+    // 1. A new bed temp was detected (different from previous)
+    // 2. We're not currently preheating
+    // 3. The detected temp is valid
+    if (
+      typeof newDetectedTemp === "number" &&
+      newDetectedTemp !== oldDetectedTemp &&
+      !self.isPreheating()
+    ) {
+      self.temp(clampTemp(newDetectedTemp));
+      console.debug(
+        "[preheatxmin] Auto-updated temp to detected value:",
+        newDetectedTemp
+      );
+    }
+
+    // Initialize defaults on first load
     if (!self._initialized) {
       const def = data.defaults || {};
       if (typeof data.detectedBedTemp === "number") {
